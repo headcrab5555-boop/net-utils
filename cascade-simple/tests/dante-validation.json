@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "checks": [
+    "install and idempotent redeploy",
+    "valid auth; bad/missing auth and private IP/domain rejected",
+    "password rotation and service recovery after VM restart"
+  ],
+  "checked_at": "2026-12-06T15:22:29Z",
+  "environment": "Disposable Lima VZ arm64, Ubuntu 24.04, Dante 1.4.3; no production deployment",
+  "sha256": {
+    "playbooks/dante.yml": "a15dc542e13940192f0ea8ccca15c2c9512233ed403e69d50c4838e549dbde87",
+    "templates/danted.conf.j2": "ce81370527b0c1fd7eccf9717ff9b3a7edab565f2b23b2074cb27eac5b013dbb",
+    "tests/dante_lima.py": "9258276f0d8460e39330151ee9116cd91359d371642eec9d612e516654059a3e"
+  }
+}

@@ -1,0 +1,61 @@
+- name: Reload systemd unit definitions
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+- name: Name this detached apply job
+  ansible.builtin.set_fact:
+    service_apply_job: "cascade-apply-{{ service_apply_name }}-{{ now(utc=true, fmt='%Y%m%d%H%M%S%f') }}"
+- name: Schedule service action after the SSH task has returned
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/systemd-run
+      - '--unit={{ service_apply_job }}'
+      - --on-active=3s
+      - --timer-property=AccuracySec=1s
+      - --property=RemainAfterExit=yes
+      - --collect
+      - /usr/bin/systemctl
+      - '{{ service_apply_action }}'
+      - '{{ service_apply_name }}'
+  changed_when: true
+- name: Discard the connection that may use the old VPN tunnel
+  ansible.builtin.meta: reset_connection
+- name: Reconnect through the restored VPN or direct SSH path
+  ansible.builtin.wait_for_connection:
+    delay: 8
+    connect_timeout: 5
+    sleep: 2
+    timeout: 180
+- name: Require successful completion of the detached job
+  ansible.builtin.command:
+    argv: [systemctl, show, '{{ service_apply_job }}.service', '--property=ActiveState,SubState,ExecMainStatus,Result']
+  register: service_job_status
+  changed_when: false
+  until:
+    - "'ActiveState=active' in service_job_status.stdout_lines"
+    - "'SubState=exited' in service_job_status.stdout_lines"
+    - "'ExecMainStatus=0' in service_job_status.stdout_lines"
+    - "'Result=success' in service_job_status.stdout_lines"
+  retries: 15
+  delay: 2
+- name: Verify the applied service is running
+  ansible.builtin.command:
+    argv: [systemctl, show, '{{ service_apply_name }}', '--property=ActiveState,MainPID']
+  register: service_after
+  changed_when: false
+- name: Require an active service and a new process after restart
+  ansible.builtin.assert:
+    that:
+      - "'ActiveState=active' in service_after.stdout_lines"
+      - "'MainPID=0' not in service_after.stdout_lines"
+      - service_apply_action != 'restart' or service_after.stdout != service_before.stdout
+- name: Record the successfully applied fingerprint
+  ansible.builtin.copy:
+    dest: '{{ service_state_path }}'
+    content: "{{ service_desired_fingerprint }}\n"
+    owner: root
+    group: root
+    mode: '0600'
+- name: Release completed transient job and timer
+  ansible.builtin.command:
+    argv: [systemctl, stop, '{{ service_apply_job }}.timer', '{{ service_apply_job }}.service']
+  changed_when: false

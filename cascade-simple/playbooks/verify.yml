@@ -1,0 +1,78 @@
+- name: Verify deployed nodes
+  hosts: ru:eu
+  become: true
+  tasks:
+    - name: Verify required services
+      ansible.builtin.command: "systemctl is-active {{ item }}"
+      loop: [cascade-simple-xray, nginx, ssh]
+      changed_when: false
+    - name: Validate nginx
+      ansible.builtin.command: nginx -t
+      changed_when: false
+    - name: Verify renewal timer in production
+      ansible.builtin.command: systemctl is-active certbot.timer
+      changed_when: false
+      when: not cascade_lab
+    - name: Read Xray socket permissions
+      ansible.builtin.stat:
+        path: /run/cascade-simple/xhttp.sock
+      register: socket_file
+    - name: Require nginx-accessible Unix socket
+      ansible.builtin.assert:
+        that:
+          - socket_file.stat.issock
+          - socket_file.stat.pw_name == 'cascade-xray'
+          - socket_file.stat.gr_name == 'www-data'
+          - socket_file.stat.mode == '0660'
+    - name: Find the server Xray process
+      ansible.builtin.command: systemctl show --property=MainPID --value cascade-simple-xray
+      register: xray_pid
+      changed_when: false
+    - name: Inspect TCP listeners
+      ansible.builtin.command: ss -H -ltnp
+      register: network_listeners
+      changed_when: false
+    - name: Require server Xray to have no TCP listener
+      ansible.builtin.assert:
+        that:
+          - xray_pid.stdout | int > 0
+          - "('pid=' + xray_pid.stdout + ',') not in network_listeners.stdout"
+    - name: Read configured VPN inbounds
+      ansible.builtin.slurp:
+        src: /etc/cascade-simple/xray.json
+      register: deployed_xray
+      no_log: true
+    - name: Require the only VPN inbound to be the Unix socket
+      ansible.builtin.assert:
+        that:
+          - (deployed_xray.content | b64decode | from_json).inbounds | length == 1
+          - (deployed_xray.content | b64decode | from_json).inbounds[0].listen == '/run/cascade-simple/xhttp.sock,0660'
+          - (deployed_xray.content | b64decode | from_json).inbounds[0].protocol == 'vless'
+          - (deployed_xray.content | b64decode | from_json).inbounds[0].streamSettings.network == 'xhttp'
+          - "'api' not in (deployed_xray.content | b64decode | from_json)"
+      no_log: true
+    - name: Verify HTTPS and certificate chain
+      ansible.builtin.command:
+        argv: [curl, --fail, --silent, --show-error, --max-time, '15', --resolve, '{{ node_domain }}:443:127.0.0.1', 'https://{{ node_domain }}/']
+      changed_when: false
+      register: https_page
+    - name: Verify this node serves its own site release
+      ansible.builtin.assert:
+        that: https_page.stdout | trim == lookup('ansible.builtin.file', site_directory + '/index.html') | trim
+        fail_msg: HTTPS did not return this node's configured index.html.
+    - name: Inspect effective SSH policy
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: ssh_settings
+      changed_when: false
+    - name: Require key-only SSH
+      ansible.builtin.assert:
+        that:
+          - "'passwordauthentication no' in ssh_settings.stdout_lines"
+          - "'kbdinteractiveauthentication no' in ssh_settings.stdout_lines"
+    - name: Report pending reboot
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_file
+    - name: Show reboot status
+      ansible.builtin.debug:
+        msg: "OS reboot required: {{ reboot_file.stat.exists }}"

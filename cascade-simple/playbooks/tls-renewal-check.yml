@@ -1,0 +1,18 @@
+- name: Check production certificate renewal
+  hosts: eu:ru
+  order: sorted
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Require production deployment
+      ansible.builtin.assert:
+        that: not cascade_lab
+    - name: Exercise ACME renewal and nginx deploy hook without replacing live certificates
+      ansible.builtin.command:
+        argv: [certbot, renew, --dry-run, --no-random-sleep-on-renew, --cert-name, '{{ node_domain }}', --run-deploy-hooks]
+      changed_when: false
+    - name: Require renewal timer
+      ansible.builtin.command: systemctl is-active certbot.timer
+      changed_when: false

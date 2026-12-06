@@ -1,0 +1,10 @@
+{{ define "main" }}
+<main>
+<section class="hero"><div class="hero-copy"><p class="eyebrow">{{ site.Params.eyebrow }}</p><h1>{{ site.Params.headline }}</h1><p class="intro">{{ site.Params.intro }}</p><a class="action" href="/notes/{{ (index site.Params.featured 0).slug }}/">{{ site.Params.cta }} <span aria-hidden="true">↗</span></a><p class="hero-note">{{ site.Params.hero_note }}</p></div>
+<figure><img src="/media/cover.jpg" alt="{{ site.Params.photo_alt }}" fetchpriority="high"><figcaption>{{ site.Params.photo_caption }}</figcaption></figure></section>
+<div class="table-strip">{{ range site.Params.pills }}<span>{{ . }}</span>{{ end }}</div>
+<section id="collection" class="collection"><div class="section-heading"><p class="eyebrow">{{ site.Params.collection_kicker }}</p><h2>{{ site.Params.collection }}</h2></div><div class="stories">{{ range site.RegularPages.ByWeight }}<article><p class="category">{{ .Params.category }}</p><h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3><p>{{ .Params.summary }}</p><span class="story-arrow" aria-hidden="true">↗</span></article>{{ end }}</div></section>
+<section id="about" class="about"><div><p class="eyebrow">{{ site.Params.about_kicker }}</p><h2>{{ site.Params.about_title }}</h2></div><div class="about-copy">{{ site.Params.about_body | markdownify }}<ul class="principles">{{ range site.Params.principles }}<li>{{ . }}</li>{{ end }}</ul></div></section>
+<section class="table-note"><p class="eyebrow">{{ site.Params.note_kicker }}</p><h2>{{ site.Params.note_title }}</h2><p>{{ site.Params.note_body }}</p><a href="/notes/{{ (index site.Params.featured 1).slug }}/">{{ site.Params.note_link }} ↗</a></section>
+</main>
+{{ end }}

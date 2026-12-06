@@ -1,0 +1,132 @@
+- name: Install standalone authenticated SOCKS proxy on EU
+  hosts: eu
+  become: true
+  any_errors_fatal: true
+  vars_prompt:
+    - name: dante_username
+      prompt: SOCKS username
+      default: proxyuser
+      private: false
+    - name: dante_password
+      prompt: SOCKS password (at least 12 printable ASCII characters)
+      private: true
+      confirm: true
+  vars:
+    dante_port: 1080
+    dante_external_interface: "{{ ansible_facts.default_ipv4.interface }}"
+    dante_blocked_networks:
+      - 0.0.0.0/8
+      - 10.0.0.0/8
+      - 100.64.0.0/10
+      - 127.0.0.0/8
+      - 169.254.0.0/16
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 198.18.0.0/15
+      - 224.0.0.0/3
+  tasks:
+    - name: Validate host and proxy parameters
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version == '24.04'
+          - dante_username is match('^[a-z][a-z0-9_-]{0,30}$')
+          - dante_username not in ['root', 'cascade', 'nobody', 'www-data', 'cascade-xray']
+          - dante_port | string is match('^[0-9]+$')
+          - dante_port | int >= 1024
+          - dante_port | int <= 65535
+          - dante_external_interface in ansible_facts.interfaces
+    - name: Validate password without logging it
+      ansible.builtin.assert:
+        that:
+          - dante_password is string
+          - dante_password is match('^[\x21-\x7e]{12,128}$')
+      no_log: true
+    - name: Read existing user accounts
+      ansible.builtin.getent:
+        database: passwd
+    - name: Refuse to repurpose a system or interactive account
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.getent_passwd[dante_username][1] | int >= 1000
+          - ansible_facts.getent_passwd[dante_username][5] in ['/usr/sbin/nologin', '/sbin/nologin', '/bin/false']
+        fail_msg: Choose a separate non-login proxy account.
+      when: dante_username in ansible_facts.getent_passwd
+    - name: Inspect requested TCP port before changing anything
+      ansible.builtin.command:
+        argv: [ss, -H, -lntp, 'sport = :{{ dante_port }}']
+      register: dante_listeners
+      changed_when: false
+    - name: Refuse to replace another service on the requested port
+      ansible.builtin.assert:
+        that:
+          - item is search('users:\(\("danted"')
+        fail_msg: The requested port is occupied by a service other than danted.
+      loop: "{{ dante_listeners.stdout_lines }}"
+    - name: Install Dante without starting the package default configuration
+      ansible.builtin.apt:
+        name: dante-server
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 180
+        policy_rc_d: 101
+      environment:
+        NEEDRESTART_MODE: l
+    - name: Compute password hash on Ubuntu and preserve a matching existing hash
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -c
+          - |
+            import crypt, json, spwd, sys
+            data = json.load(sys.stdin)
+            try:
+                current = spwd.getspnam(data['username']).sp_pwdp
+            except KeyError:
+                current = ''
+            if current.startswith('$') and crypt.crypt(data['password'], current) == current:
+                print(current)
+            else:
+                print(crypt.crypt(data['password'], crypt.mksalt(crypt.METHOD_SHA512, rounds=200000)))
+        stdin: "{{ {'username': dante_username, 'password': dante_password} | to_json }}"
+      register: dante_password_hash
+      changed_when: false
+      no_log: true
+    - name: Create non-login proxy account
+      ansible.builtin.user:
+        name: "{{ dante_username }}"
+        password: "{{ dante_password_hash.stdout }}"
+        shell: /usr/sbin/nologin
+        create_home: false
+        home: /nonexistent
+        groups: ''
+        append: false
+      no_log: true
+    - name: Validate and install Dante configuration with backup
+      ansible.builtin.template:
+        src: ../templates/danted.conf.j2
+        dest: /etc/danted.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+        validate: /usr/sbin/danted -V -f %s
+    - name: Apply Dante configuration with SSH reconnection
+      ansible.builtin.include_tasks: tasks/apply-service.yml
+      vars:
+        service_apply_name: danted
+        service_apply_action: restart
+        service_apply_files: [/etc/danted.conf]
+    - name: Enable Dante at boot and ensure it is running
+      ansible.builtin.systemd_service:
+        name: danted
+        enabled: true
+        state: started
+    - name: Wait for proxy listener
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ dante_port | int }}"
+        timeout: 15
+    - name: Check Dante service
+      ansible.builtin.command: systemctl is-active danted
+      changed_when: false

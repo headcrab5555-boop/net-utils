@@ -1,0 +1,26 @@
+# Managed by the standalone playbooks/dante.yml, not by VPN deployment.
+logoutput: stderr
+internal: 0.0.0.0 port = {{ dante_port | int }}
+external.protocol: ipv4
+external: {{ dante_external_interface }}
+user.privileged: root
+user.unprivileged: nobody
+clientmethod: none
+socksmethod: username
+
+client pass {
+    from: 0.0.0.0/0 to: 0.0.0.0/0
+}
+
+{% for network in dante_blocked_networks + (ansible_facts.all_ipv4_addresses | map('regex_replace', '$', '/32') | list) %}
+socks block {
+    from: 0.0.0.0/0 to: {{ network }}
+}
+{% endfor %}
+
+socks pass {
+    from: 0.0.0.0/0 to: 0.0.0.0/0
+    command: connect
+    socksmethod: username
+    user: {{ dante_username }}
+}

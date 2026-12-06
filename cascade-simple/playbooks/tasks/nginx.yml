@@ -1,0 +1,28 @@
+- name: Install and validate only the cascade virtual host
+  block:
+    - name: Write candidate virtual host
+      ansible.builtin.template:
+        src: ../templates/nginx.conf.j2
+        dest: /etc/nginx/conf.d/cascade-simple.conf
+        mode: '0644'
+        backup: true
+      register: nginx_candidate
+    - name: Validate full nginx configuration including provider sites
+      ansible.builtin.command: nginx -t
+      changed_when: false
+  rescue:
+    - name: Restore previous virtual host
+      ansible.builtin.copy:
+        remote_src: true
+        src: '{{ nginx_candidate.backup_file }}'
+        dest: /etc/nginx/conf.d/cascade-simple.conf
+        mode: '0644'
+      when: nginx_candidate.backup_file is defined
+    - name: Remove failed first virtual host
+      ansible.builtin.file:
+        path: /etc/nginx/conf.d/cascade-simple.conf
+        state: absent
+      when: nginx_candidate.backup_file is not defined
+    - name: Stop before nginx reload
+      ansible.builtin.fail:
+        msg: Nginx rejected the cascade virtual host; its previous file was restored.

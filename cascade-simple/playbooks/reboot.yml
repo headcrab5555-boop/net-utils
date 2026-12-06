@@ -1,0 +1,26 @@
+- name: Reboot cascade nodes one at a time
+  hosts: eu:ru
+  order: sorted
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Require existing deployment
+      ansible.builtin.command: systemctl is-active cascade-simple-xray nginx
+      changed_when: false
+    - name: Reboot node and wait for SSH
+      ansible.builtin.reboot:
+        reboot_timeout: 240
+        post_reboot_delay: 5
+    - name: Wait for Xray socket
+      ansible.builtin.wait_for:
+        path: /run/cascade-simple/xhttp.sock
+        timeout: 30
+    - name: Verify restarted services
+      ansible.builtin.command: systemctl is-active cascade-simple-xray nginx ssh
+      changed_when: false
+    - name: Verify production renewal timer
+      ansible.builtin.command: systemctl is-active certbot.timer
+      changed_when: false
+      when: not cascade_lab

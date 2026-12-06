@@ -1,0 +1,9 @@
+{
+  "role": "eu",
+  "title": "Sunday Hex",
+  "hugo": "hugo v0.170.1-c8b03de9564cf846a3986e879727d638bb96ab33 darwin/arm64 BuildDate=2026-11-17T16:38:13Z VendorInfo=gohugoio",
+  "content_source": "LLM-authored in the current Codex conversation",
+  "content_sha256": "1f22a442648a5079bf301a420fa724ed04d809b87a1e32354683c50bfbb01c1d",
+  "pages": 6,
+  "links_checked": true
+}

@@ -1,0 +1,23 @@
+- name: Create lab TLS directory
+  ansible.builtin.file:
+    path: /etc/cascade-simple/tls
+    state: directory
+    mode: '0700'
+- name: Install lab node certificate and key
+  ansible.builtin.copy:
+    src: "{{ controller_state }}/tls/{{ node_role }}.{{ item.src }}"
+    dest: "/etc/cascade-simple/tls/{{ item.dest }}"
+    mode: '0600'
+  loop:
+    - {src: crt, dest: fullchain.pem}
+    - {src: key, dest: privkey.pem}
+  no_log: true
+- name: Trust lab CA in the guests
+  ansible.builtin.copy:
+    src: "{{ controller_state }}/tls/ca.crt"
+    dest: /usr/local/share/ca-certificates/cascade-simple-lab.crt
+    mode: '0644'
+  register: lab_ca
+- name: Refresh the guest trust store
+  ansible.builtin.command: update-ca-certificates
+  when: lab_ca.changed

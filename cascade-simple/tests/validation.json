@@ -1,0 +1,49 @@
+{
+  "started_at": 1796555122.241971,
+  "passed": true,
+  "cleanup": true,
+  "stage": "complete",
+  "checks": [
+    "password bootstrap",
+    "key-only SSH",
+    "idempotent bootstrap/deploy",
+    "TLS/XHTTP through both nginx Unix sockets",
+    "GeoIP RU/EU by IP and domain",
+    "private IP/domain blocked",
+    "UDP RU/EU",
+    "large streaming upload",
+    "invalid TLS name and unknown UUID rejected",
+    "distinct RU/EU sites",
+    "idempotent user add and revocation without restarting EU/nginx",
+    "live backup and old-profile recovery after revocation",
+    "EU failure without direct fallback",
+    "renewal hook",
+    "reboot recovery",
+    "Unix-only VPN inbound; no server TCP listener",
+    "health checks after UDP traffic"
+  ],
+  "finished_at": 1796555306.822867,
+  "post_verified_at": 1796555399.444143,
+  "cleaned_at": 1796555443.587809,
+  "environment": {
+    "os": "Ubuntu 24.04 LTS",
+    "architecture": "aarch64",
+    "provider": "Lima VZ",
+    "xray": "26.10.31",
+    "hugo": "0.170.1"
+  },
+  "offline": {
+    "unit_tests": 5,
+    "ansible_syntax_checks": 7,
+    "hugo_local_links": "passed",
+    "browser_viewports": [
+      390,
+      1440
+    ]
+  },
+  "not_verified": [
+    "Production ACME issuance and renewal with public DNS",
+    "Happ GUI import on physical macOS/iOS clients",
+    "Provider connectivity and throughput"
+  ]
+}

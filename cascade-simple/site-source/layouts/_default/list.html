@@ -1,0 +1,1 @@
+{{ define "main" }}<main class="reading"><h1>{{ .Title }}</h1>{{ range .Pages.ByWeight }}<article class="list-item"><h2><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2><p>{{ .Params.summary }}</p></article>{{ end }}</main>{{ end }}

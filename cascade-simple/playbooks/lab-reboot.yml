@@ -1,0 +1,17 @@
+- name: Reboot disposable Lima guests
+  hosts: eu:ru
+  order: sorted
+  serial: 1
+  become: true
+  tasks:
+    - name: Require disposable lab
+      ansible.builtin.assert:
+        that: cascade_lab and ansible_host == '127.0.0.1'
+    - name: Reboot guest
+      ansible.builtin.reboot:
+        reboot_timeout: 180
+        post_reboot_delay: 5
+    - name: Wait for Xray socket
+      ansible.builtin.wait_for:
+        path: /run/cascade-simple/xhttp.sock
+        timeout: 30

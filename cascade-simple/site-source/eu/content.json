@@ -1,0 +1,54 @@
+{
+  "language": "en",
+  "title": "Sunday Hex",
+  "tagline": "A club for Catan people",
+  "skin": "hex",
+  "mark": "⬡",
+  "eyebrow": "Catan · Good company · One more round",
+  "headline": "A small island. Plenty to talk about.",
+  "intro": "For first settlements, improbable dice rolls and the trade you are still thinking about. A little Catan club with room at the table for new players.",
+  "cta": "Set up your first table",
+  "hero_note": "Start with the base game. Leave room for a good conversation.",
+  "pills": ["Learn by playing", "Make a clear offer", "Keep the table friendly"],
+  "collection": "From the table",
+  "collection_kicker": "Three notes for your next game",
+  "about_label": "The club",
+  "about_kicker": "The Sunday Hex way",
+  "about_title": "The best part is who you play with.",
+  "about_body": "Sunday Hex is a place for people who enjoy Catan as much for the conversation as for the final score. We collect practical notes for hosts, small observations from the board and questions worth taking into the next game.\n\nYou do not need a favourite opening or a shelf full of expansions. Bring curiosity, explain your offers clearly and let other people make their own decisions. There is plenty to discover in the base box.",
+  "principles": ["Explain the sequence before discussing strategy.", "A declined trade is a complete answer.", "Check the rulebook for the edition on your table."],
+  "note_kicker": "A question for the next round",
+  "note_title": "What was the trade actually worth to you?",
+  "note_body": "One card can finish a useful build or sit in your hand for three turns. Before proposing an exchange, name the thing it lets you do. That makes for a better discussion than asking whether every resource has a fixed price.",
+  "note_link": "Read our note on trading",
+  "footer": "An independent gathering place for Catan enthusiasts. Notes for a thoughtful, friendly game night.",
+  "rules_label": "Official Catan rulebooks",
+  "rules_url": "https://www.catan.com/understand-catan/game-rules",
+  "photo_label": "Photograph",
+  "photo_alt": "A Catan board with terrain hexes, roads and settlements laid out on a table",
+  "photo_caption": "A whole evening of decisions, on one island.",
+  "featured": [{"slug": "first-table"}, {"slug": "a-good-trade"}],
+  "pages": [
+    {
+      "slug": "first-table",
+      "title": "A calmer first game of Catan",
+      "category": "Start here",
+      "summary": "Get the table ready, explain one turn and give new players room to make their own choices.",
+      "body": "## Set the table before the explanation\n\nFor the standard base game, gather three or four players and use the beginner setup from the rulebook for your edition. Put the resource cards within easy reach, keep the building-cost reminders visible and give the board enough space that nobody has to reach over a drink.\n\nA prepared table helps the explanation stay focused. You can point to an actual settlement and its neighbouring hexes instead of asking everyone to imagine a board that is still in the box.\n\n## Show one turn, then the goal\n\nWalk through resource production, an example trade and a simple build. Let a new player physically move the pieces in the example. Then explain how the things they build contribute to the base game's goal of ten victory points on their own turn. Keep the reference cards and official rules available for the details.\n\nYou do not need to explain every awkward corner case before the first roll. The useful question is whether each person understands what they can do when their turn comes around.\n\n## Help without taking over\n\nThere is a difference between checking a rule and choosing somebody else's move. Ask whether a player wants a reminder of their options before suggesting a particular road or settlement. People learn more from making a decision than from watching an experienced neighbour make it for them.\n\nFor a learning game, agree how you will handle an immediate correction before new information appears. A shared convention is easier to live with than a different exception for each player.\n\n## Keep the first game small\n\nSave the expansions and house rules for another evening. The base box already gives a new group plenty to notice: who needs which cards, where the open space is going and how a plan changes after a few rolls.\n\nWhen the game ends, ask everyone for one thing they would try differently. That creates a reason to return without turning a first game into a strategy examination."
+    },
+    {
+      "slug": "a-good-trade",
+      "title": "Make an offer people can answer",
+      "category": "Table talk",
+      "summary": "A useful trade begins with a clear need, a concrete offer and the ability to hear a polite no.",
+      "body": "## Start with the build, not the bargaining\n\nBefore asking for a card, look at what receiving it would let you do. Are you completing a build this turn, keeping an option open or collecting something that might matter later? These are different reasons to trade, and they deserve different amounts of effort.\n\nIt is easy to spend a long time negotiating for a resource simply because it has been missing from your hand. Naming the next useful action helps you decide whether the exchange is still worth pursuing.\n\n## Put a real offer on the table\n\nCompare a vague request for help with a specific offer: one resource you can give for one you need. The second gives other players something they can accept, decline or counter without a long guessing game.\n\nKeep the offer easy to follow, especially when somebody is learning. If you change it, state the new version clearly rather than leaving several possible deals floating around at once.\n\n## Look at both sides\n\nThe other player is making a decision for their own position. A card that is ordinary to you may be the last piece of a useful build for them. That does not automatically make the exchange bad. It does mean you should consider what you each gain, rather than treating cards as objects with a permanent, universal price.\n\nTry to distinguish an exchange that helps both sides from one that merely feels pleasant because you have finally cleared an unwanted card from your hand.\n\n## Leave room for a no\n\nA declined offer does not require an argument. Ask once, clarify if needed and move on. Repeating the same proposal more loudly rarely improves the evening. Avoid carrying resentment from an earlier trade into unrelated conversations at the table.\n\nAfter the game, choose one exchange and ask a narrow question: what did each person think it would enable at that moment? You may discover that a deal which looked obvious from one seat looked very different from another. That is a more interesting discussion than deciding who was supposed to be generous."
+    },
+    {
+      "slug": "read-the-board",
+      "title": "Read the board before extending the road",
+      "category": "A small habit",
+      "summary": "Before adding another piece, take a short look at space, useful connections and what your current plan is asking for.",
+      "body": "## Make the destination visible\n\nA road is a satisfying thing to place: your colour reaches a little farther across the island. Before extending it, point to the opportunity you hope it will create. If the answer is only somewhere useful later, pause long enough to compare a more specific plan.\n\nThis is not a rule against flexible play. It is a way to notice when a sequence of small actions has stopped serving the purpose that made you begin it.\n\n## Look beyond your own pieces\n\nCheck the nearby open space and the direction in which other players are building. A plan that looked roomy two rounds ago may now be constrained. You do not have to predict every move; you do need to notice that the shared board has changed.\n\nNew players often find it helpful to make this a brief routine at the start of their turn: look at their hand, look at their intended destination, then look at the closest competing routes.\n\n## Ask what the plan needs next\n\nIf a plan depends on several different things going well, say them out loud to yourself. You might need a particular card, a successful exchange and an open location to remain available. Once the dependencies are visible, it becomes easier to judge whether to continue or choose a smaller, more immediate improvement.\n\nA setback does not mean the original plan was foolish. Sometimes the information has changed and the sensible response is to change with it.\n\n## A useful post-game conversation\n\nPick one moment where you changed direction. What did you notice? Was it a new piece on the board, an offer at the table or simply the realisation that your hand suited a different action?\n\nKeep the discussion anchored to what was knowable then. Looking back with the final board in front of you makes every missed possibility seem easier than it really was. The aim is to build a habit of looking, not to prove that a perfect sequence existed all along."
+    }
+  ]
+}

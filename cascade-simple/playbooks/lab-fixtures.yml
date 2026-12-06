@@ -1,0 +1,81 @@
+- name: Install isolated local routing fixtures
+  hosts: ru:eu
+  become: true
+  tasks:
+    - name: Require this project's disposable lab
+      ansible.builtin.assert:
+        that:
+          - cascade_lab
+          - ansible_host == '127.0.0.1'
+          - node_domain in ['ru.cascade.test', 'eu.cascade.test']
+    - name: Install HTTP and UDP responder
+      ansible.builtin.copy:
+        src: ../lab/fixture.py
+        dest: /opt/cascade-simple/lab-fixture.py
+        mode: '0644'
+    - name: Install probe program
+      ansible.builtin.copy:
+        src: ../lab/probe.py
+        dest: /opt/cascade-simple/lab-probe.py
+        mode: '0644'
+    - name: Configure fixture DNS names
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        marker: '# {mark} CASCADE SIMPLE LAB'
+        block: |
+          5.255.255.5 ru-probe.cascade.test
+          1.1.1.2 eu-probe.cascade.test
+          127.0.0.1 private-probe.cascade.test
+    - name: Install fixture service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cascade-simple-fixture.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Local-only cascade test destinations
+          After=network.target
+          [Service]
+          ExecStartPre=/usr/sbin/ip address replace 5.255.255.5/32 dev lo
+          ExecStartPre=/usr/sbin/ip address replace 1.1.1.2/32 dev lo
+          ExecStart=/usr/bin/python3 /opt/cascade-simple/lab-fixture.py {{ node_role }}
+          Restart=on-failure
+          [Install]
+          WantedBy=multi-user.target
+    - name: Start fixture
+      ansible.builtin.systemd_service:
+        name: cascade-simple-fixture
+        daemon_reload: true
+        enabled: true
+        state: restarted
+    - name: Install probe client configuration
+      ansible.builtin.copy:
+        src: '{{ controller_state }}/probe-client.json'
+        dest: /etc/cascade-simple/probe-client.json
+        mode: '0600'
+      when: node_role == 'ru'
+      no_log: true
+    - name: Install probe client service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/cascade-simple-probe.service
+        mode: '0644'
+        content: |
+          [Unit]
+          After=nginx.service cascade-simple-xray.service
+          [Service]
+          ExecStart=/opt/cascade-simple/xray-{{ artifact_lock.xray_version }}/xray run -config /etc/cascade-simple/probe-client.json
+          Restart=on-failure
+          [Install]
+          WantedBy=multi-user.target
+      when: node_role == 'ru'
+    - name: Start probe client
+      ansible.builtin.systemd_service:
+        name: cascade-simple-probe
+        daemon_reload: true
+        enabled: true
+        state: restarted
+      when: node_role == 'ru'
+    - name: Wait for probe listener
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 10808
+      when: node_role == 'ru'

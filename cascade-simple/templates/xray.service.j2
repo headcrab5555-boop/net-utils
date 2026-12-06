@@ -1,0 +1,28 @@
+[Unit]
+Description=Cascade simple Xray
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=cascade-xray
+Group=www-data
+SupplementaryGroups=cascade-xray
+Environment=XRAY_LOCATION_ASSET={{ geoip_release }}
+RuntimeDirectory=cascade-simple
+RuntimeDirectoryMode=0750
+UMask=0007
+ExecStartPre={{ xray_release }}/xray run -test -config /etc/cascade-simple/xray.json
+ExecStart={{ xray_release }}/xray run -config /etc/cascade-simple/xray.json
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/cascade-simple
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

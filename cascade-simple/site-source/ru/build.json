@@ -1,0 +1,9 @@
+{
+  "role": "ru",
+  "title": "Следующий ход",
+  "hugo": "hugo v0.170.1-c8b03de9564cf846a3986e879727d638bb96ab33 darwin/arm64 BuildDate=2026-11-17T16:38:13Z VendorInfo=gohugoio",
+  "content_source": "LLM-authored in the current Codex conversation",
+  "content_sha256": "6e51bc453534d57fd77acbf142ed3d44b19628ae032e106be97520b11f012026",
+  "pages": 6,
+  "links_checked": true
+}

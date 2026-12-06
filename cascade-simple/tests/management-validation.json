@@ -1,0 +1,33 @@
+{
+  "started_at": 1796572184.8548,
+  "passed": true,
+  "checks": [
+    "changed RU/EU Xray and nginx deployment, root SSH policy, bootstrap through VPN SSH; idempotent repeats",
+    "add via VPN-carried SSH; new user authenticated; repeated add changed=0",
+    "stale applied fingerprint forces restart even with unchanged target files; successful state recorded",
+    "revoke via VPN-carried SSH; revoked profile rejected; other UUIDs and EU/nginx PIDs unchanged",
+    "optional Dante install and idempotent repeat over VPN SSH",
+    "reboot/reconnect EU then RU; verify and complete live backup through VPN SSH"
+  ],
+  "cleanup": true,
+  "finished_at": 1796572697.8825622,
+  "sha256": {
+    "playbooks/dante.yml": "a6eff2602049fdc8d2840ac60cde51a680b55711c11ed9458711154ab0d50a2f",
+    "playbooks/tls-renewal-check.yml": "8dc0e786b3d3d25b9c3cd4f633d6ee2d40360a4fd3abf5348395fd08615d7143",
+    "playbooks/lab-fixtures.yml": "373cd868642de2067d8557e6d876f60e5bc2d96b2c02e815cf93be67a0430165",
+    "playbooks/verify.yml": "5a660b206dc30b05175555df8e7b62fa8aa8cf689dc2f560b4c6abbe71dbef0b",
+    "playbooks/site.yml": "d06b66f76320bd30013267d5c31cec5ee62821b52bb457e2508d6d3423f35361",
+    "playbooks/users.yml": "84167bf4547ef306d757833efac19273d31fa0a15a43f5067c0b1253c5a572cf",
+    "playbooks/root-password.yml": "99e7deeb48553d20d0009ae5b1e4855b8e31581cac5f4d83a94fa980dc10537a",
+    "playbooks/lab-reboot.yml": "6acb480c5edcf7584f809085b27879ba27ce17c78d24270cd5ab74bc6f46fc63",
+    "playbooks/backup.yml": "41fb0d55ef3ad2b0c5bf2b38682782cae4ded4e89058fc3a3d88e28d098be0a3",
+    "playbooks/bootstrap.yml": "35b2114bb0b5101b72f1b535a2b78b3f8996e5b2ba814b4b06f349dc8db19b23",
+    "playbooks/reboot.yml": "e4e2faf9e65b47fc9b187d049f41301e6829b9bf8799907b936a9a2fa4453b57",
+    "playbooks/tasks/nginx.yml": "67129771381d958ae47d7efd3ab8ffca31101c41caee77e15ee8bf2e0111d7b3",
+    "playbooks/tasks/run-service-action.yml": "58bd5267b19cbc01b2baaa7a9b28c1a3b2821e0529e492cc14ac4cc0fa014d6e",
+    "playbooks/tasks/apply-service.yml": "4905f5e59a7cf1075a5a7aa987b26bec4ee0cb9beb4a0d24d4fd47682aece49f",
+    "playbooks/tasks/lab-tls.yml": "4edf5b3648b9bfabe2bb31c92552d8ca8c8f384b3af68837b0e8b668e090d851",
+    "tests/vpn_management_lima.py": "ad24af39adbffb354baf4a1ceafbcc50a78c61b173dd696a61cc3a90b44a86e8"
+  },
+  "environment": "Two disposable Ubuntu 24.04 Lima VMs; Ansible SSH through actual Xray XHTTP/TLS cascade"
+}

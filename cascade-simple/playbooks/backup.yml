@@ -1,0 +1,44 @@
+- name: Prepare a private backup destination on the controller
+  hosts: localhost
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Require an explicit absolute backup directory
+      ansible.builtin.assert:
+        that:
+          - backup_directory is defined
+          - backup_directory is match('^/')
+    - name: Check that the destination is new
+      ansible.builtin.stat:
+        path: '{{ backup_directory }}'
+      register: existing_backup
+    - name: Refuse to overwrite a backup
+      ansible.builtin.assert:
+        that: not existing_backup.stat.exists
+    - name: Create backup directory
+      ansible.builtin.file:
+        path: '{{ backup_directory }}/runtime'
+        state: directory
+        mode: '0700'
+
+- name: Read authoritative configuration from both running nodes
+  hosts: ru:eu
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Fetch current Xray configuration
+      ansible.builtin.fetch:
+        src: /etc/cascade-simple/xray.json
+        dest: '{{ backup_directory }}/runtime/{{ node_role }}.json'
+        flat: true
+      no_log: true
+
+- name: Seal a portable backup with integrity manifest
+  hosts: localhost
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Reconstruct credentials from live configs and save controller assets
+      ansible.builtin.command:
+        argv: ['{{ playbook_dir }}/../.venv/bin/python', '{{ playbook_dir }}/../scripts/backup.py', seal, --state, '{{ controller_state }}', --backup, '{{ backup_directory }}']
+      no_log: true

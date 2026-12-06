@@ -1,0 +1,141 @@
+- name: Bootstrap Ubuntu 24.04 with verified key access
+  hosts: ru:eu
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  order: sorted
+  serial: 1
+  tasks:
+    - name: Install Python on a minimal provider image
+      ansible.builtin.raw: test -x /usr/bin/python3 || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3)
+      register: python_bootstrap
+      changed_when: "'Setting up' in python_bootstrap.stdout"
+    - name: Read operating system facts
+      ansible.builtin.setup:
+    - name: Require Ubuntu 24.04
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version == '24.04'
+    - name: Install bootstrap packages
+      ansible.builtin.apt:
+        name: [sudo, openssh-server, unattended-upgrades, ca-certificates, curl]
+        update_cache: true
+        cache_valid_time: 3600
+        lock_timeout: 180
+        policy_rc_d: 101
+      environment:
+        NEEDRESTART_MODE: l
+    - name: Create the administrator
+      ansible.builtin.user:
+        name: cascade
+        shell: /bin/bash
+        create_home: true
+    - name: Create administrator SSH directory
+      ansible.builtin.file:
+        path: /home/cascade/.ssh
+        state: directory
+        owner: cascade
+        group: cascade
+        mode: '0700'
+    - name: Install the project administrator key
+      ansible.builtin.copy:
+        dest: /home/cascade/.ssh/authorized_keys
+        content: "{{ admin_public_key }}\n"
+        owner: cascade
+        group: cascade
+        mode: '0600'
+    - name: Grant passwordless administration
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/cascade
+        content: "cascade ALL=(ALL:ALL) NOPASSWD: ALL\n"
+        mode: '0440'
+        validate: /usr/sbin/visudo -cf %s
+    - name: Verify a separate key connection before disabling password authentication
+      ansible.builtin.command: >-
+        ssh -o BatchMode=yes -o ControlPath=none -o ConnectTimeout=10
+        -o StrictHostKeyChecking=yes
+        {{ ansible_ssh_common_args | default('') }}
+        -i {{ admin_private_key | quote }} -p {{ ansible_port }}
+        {{ ('cascade@' + ansible_host) | quote }} sudo -n true
+      delegate_to: localhost
+      become: false
+      changed_when: false
+    - name: Use the verified administrator key for the remaining bootstrap
+      ansible.builtin.set_fact:
+        ansible_user: cascade
+        ansible_password: ''
+        ansible_ssh_private_key_file: '{{ admin_private_key }}'
+      no_log: true
+    - name: Reconnect as the verified administrator
+      ansible.builtin.meta: reset_connection
+    - name: Apply SSH hardening with recovery
+      block:
+        - name: Install key-only SSH policy
+          ansible.builtin.copy:
+            dest: /etc/ssh/sshd_config.d/00-cascade-simple.conf
+            backup: true
+            mode: '0644'
+            content: |
+              PubkeyAuthentication yes
+              PasswordAuthentication no
+              KbdInteractiveAuthentication no
+              X11Forwarding no
+          register: ssh_policy
+        - name: Validate sshd configuration
+          ansible.builtin.command: /usr/sbin/sshd -t
+          changed_when: false
+        - name: Apply SSH policy with reconnection
+          ansible.builtin.include_tasks: tasks/apply-service.yml
+          vars:
+            service_apply_name: ssh
+            service_apply_action: reload-or-restart
+            service_apply_files:
+              - /etc/ssh/sshd_config
+              - /etc/ssh/sshd_config.d/00-cascade-simple.conf
+        - name: Verify hardened key access
+          ansible.builtin.command: >-
+            ssh -o BatchMode=yes -o ControlPath=none -o ConnectTimeout=10
+            -o StrictHostKeyChecking=yes
+            {{ ansible_ssh_common_args | default('') }}
+            -i {{ admin_private_key | quote }} -p {{ ansible_port }}
+            {{ ('cascade@' + ansible_host) | quote }} sudo -n true
+          delegate_to: localhost
+          become: false
+          changed_when: false
+      rescue:
+        - name: Restore old SSH policy
+          ansible.builtin.copy:
+            remote_src: true
+            src: "{{ ssh_policy.backup_file }}"
+            dest: /etc/ssh/sshd_config.d/00-cascade-simple.conf
+            mode: '0644'
+          when: (ssh_policy.changed | default(false)) and ssh_policy.backup_file is defined
+        - name: Remove unsuccessful first policy
+          ansible.builtin.file:
+            path: /etc/ssh/sshd_config.d/00-cascade-simple.conf
+            state: absent
+          when: (ssh_policy.changed | default(false)) and ssh_policy.backup_file is not defined
+        - name: Reload restored SSH policy
+          ansible.builtin.systemd_service:
+            name: ssh
+            state: reloaded
+          when: ssh_policy.changed | default(false)
+        - name: Stop after access verification failure
+          ansible.builtin.fail:
+            msg: SSH verification failed; changed policy was rolled back when possible.
+    - name: Enable unattended security updates without automatic reboot
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/90cascade-simple
+        mode: '0644'
+        content: |
+          APT::Periodic::Enable "1";
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+          Unattended-Upgrade::Automatic-Reboot "false";
+    - name: Enable apt timers
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [apt-daily.timer, apt-daily-upgrade.timer]

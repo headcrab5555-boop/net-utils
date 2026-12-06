@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="{{ site.Language.Lang }}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ if .IsHome }}{{ site.Title }} — {{ site.Params.tagline }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}</title>
+<meta name="description" content="{{ if .IsHome }}{{ site.Params.intro }}{{ else }}{{ .Params.summary | default site.Params.intro }}{{ end }}">
+<meta name="theme-color" content="{{ if eq site.Language.Lang "ru" }}#334b3f{{ else }}#9d4c2b{{ end }}">
+<link rel="stylesheet" href="{{ "club.css" | relURL }}"><link rel="icon" href="{{ "club.svg" | relURL }}" type="image/svg+xml">
+</head>
+<body class="{{ site.Params.skin }}">
+<header class="mast"><a class="brand" href="{{ site.Home.RelPermalink }}"><span class="brand-mark" aria-hidden="true">{{ site.Params.mark }}</span>{{ site.Title }}</a>
+<nav aria-label="{{ if eq site.Language.Lang "ru" }}Главная навигация{{ else }}Main navigation{{ end }}"><a href="/#collection">{{ site.Params.collection }}</a><a href="/#about">{{ site.Params.about_label }}</a></nav></header>
+{{ block "main" . }}{{ end }}
+<footer class="footer"><div><a class="footer-brand" href="/">{{ site.Title }}</a><p>{{ site.Params.footer }}</p></div><div><a href="{{ site.Params.rules_url }}" rel="noopener">{{ site.Params.rules_label }} ↗</a><p class="credit">{{ site.Params.photo_label }}: <a href="{{ site.Params.photo.source }}">{{ site.Params.photo.author }}</a> · <a href="{{ site.Params.photo.license_url }}">{{ site.Params.photo.license }}</a></p></div></footer>
+</body></html>

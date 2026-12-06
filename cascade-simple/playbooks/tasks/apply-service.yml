@@ -1,0 +1,54 @@
+# Shared by deployments and user updates. Persist the applied file fingerprint
+# only after the detached systemd job and reconnection have succeeded. A retry
+# therefore detects a config written by an interrupted earlier playbook run.
+- name: Validate service action parameters
+  ansible.builtin.assert:
+    that:
+      - service_apply_name is match('^[a-zA-Z0-9_-]+$')
+      - service_apply_action in ['restart', 'reload-or-restart']
+      - service_apply_files | length > 0
+- name: Create private applied-state directory
+  ansible.builtin.file:
+    path: /var/lib/cascade-simple/service-state
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+- name: Fingerprint the installed service inputs
+  ansible.builtin.stat:
+    path: '{{ item }}'
+    follow: true
+    checksum_algorithm: sha256
+  loop: '{{ service_apply_files | unique | sort }}'
+  register: service_input_stats
+- name: Require complete installed service inputs
+  ansible.builtin.assert:
+    that: item.stat.isreg | default(false)
+    quiet: true
+  loop: '{{ service_input_stats.results }}'
+  loop_control:
+    label: '{{ item.item }}'
+- name: Calculate desired applied state
+  ansible.builtin.set_fact:
+    service_desired_fingerprint: "{{ ([service_apply_action] + (service_input_stats.results | map(attribute='item') | list) + (service_input_stats.results | map(attribute='stat.checksum') | list)) | to_json | hash('sha256') }}"
+    service_state_path: '/var/lib/cascade-simple/service-state/{{ service_apply_name }}.sha256'
+- name: Inspect last successfully applied state
+  ansible.builtin.stat:
+    path: '{{ service_state_path }}'
+  register: service_state_stat
+- name: Read last successfully applied state
+  ansible.builtin.slurp:
+    src: '{{ service_state_path }}'
+  register: service_previous_state
+  when: service_state_stat.stat.exists
+- name: Inspect service before applying changes
+  ansible.builtin.command:
+    argv: [systemctl, show, '{{ service_apply_name }}', '--property=ActiveState,MainPID']
+  register: service_before
+  changed_when: false
+- name: Apply changed or interrupted service configuration
+  ansible.builtin.include_tasks: run-service-action.yml
+  when: >-
+    not service_state_stat.stat.exists or
+    (service_previous_state.content | default('') | b64decode | trim) != service_desired_fingerprint or
+    'ActiveState=active' not in service_before.stdout_lines
