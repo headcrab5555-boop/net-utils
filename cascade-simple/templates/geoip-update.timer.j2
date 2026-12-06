@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly Cascade Simple GeoIP check (Moscow time)
+
+[Timer]
+# EU 04:10 MSK, RU 04:30 MSK. Never catch up during the day after a reboot.
+OnCalendar=*-*-* 01:{{ '10' if node_role == 'eu' else '30' }}:00 UTC
+AccuracySec=1min
+Persistent=false
+Unit=cascade-simple-geoip.service
+
+[Install]
+WantedBy=timers.target

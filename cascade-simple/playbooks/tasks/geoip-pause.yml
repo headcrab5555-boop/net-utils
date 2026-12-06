@@ -1,0 +1,19 @@
+# Pause scheduling, but let an in-flight update finish its transaction.
+- name: Inspect installed GeoIP timer
+  ansible.builtin.stat:
+    path: /etc/systemd/system/cascade-simple-geoip.timer
+  register: geoip_timer
+- name: Pause existing nightly GeoIP schedule during configuration changes
+  ansible.builtin.systemd_service:
+    name: cascade-simple-geoip.timer
+    state: stopped
+  when: geoip_timer.stat.exists
+  changed_when: false
+- name: Wait for an existing GeoIP transaction to finish
+  ansible.builtin.command: systemctl show cascade-simple-geoip.service --property=ActiveState --value
+  register: geoip_activity
+  changed_when: false
+  until: geoip_activity.stdout not in ['active', 'activating', 'deactivating']
+  retries: 330
+  delay: 2
+  when: geoip_timer.stat.exists

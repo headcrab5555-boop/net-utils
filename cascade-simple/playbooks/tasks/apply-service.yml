@@ -49,6 +49,7 @@
 - name: Apply changed or interrupted service configuration
   ansible.builtin.include_tasks: run-service-action.yml
   when: >-
+    service_apply_force | default(false) or
     not service_state_stat.stat.exists or
     (service_previous_state.content | default('') | b64decode | trim) != service_desired_fingerprint or
     'ActiveState=active' not in service_before.stdout_lines

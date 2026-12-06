@@ -5,169 +5,180 @@
   any_errors_fatal: true
   become: true
   tasks:
-    - name: Validate supported host and topology
-      ansible.builtin.assert:
-        that:
-          - groups.ru | length == 1
-          - groups.eu | length == 1
-          - ansible_facts.distribution == 'Ubuntu'
-          - ansible_facts.distribution_version == '24.04'
-          - ansible_facts.architecture in artifact_lock.xray
-          - not cascade_lab or node_domain is match('^[a-z]+\.cascade\.test$')
-    - name: Install VPN packages
-      ansible.builtin.apt:
-        name: [nginx, certbot, ca-certificates, curl, openssl]
-        update_cache: true
-        cache_valid_time: 3600
-        lock_timeout: 180
-        policy_rc_d: 101
-      environment:
-        NEEDRESTART_MODE: l
-    - name: Create Xray service account
-      ansible.builtin.user:
-        name: cascade-xray
-        system: true
-        shell: /usr/sbin/nologin
-        create_home: false
-        home: /nonexistent
-    - name: Record release paths
-      ansible.builtin.set_fact:
-        xray_release: "/opt/cascade-simple/xray-{{ artifact_lock.xray_version }}"
-        geoip_release: "/opt/cascade-simple/geoip-{{ artifact_lock.geoip.sha256 }}"
-        cert_dir: "{{ '/etc/cascade-simple/tls' if cascade_lab else '/etc/letsencrypt/live/' + node_domain }}"
-    - name: Create service directories
-      ansible.builtin.file:
-        path: "{{ item.path }}"
-        state: directory
-        owner: root
-        group: "{{ item.group | default('root') }}"
-        mode: "{{ item.mode | default('0755') }}"
-      loop:
-        - {path: '{{ xray_release }}'}
-        - {path: '{{ geoip_release }}'}
-        - {path: /etc/cascade-simple, group: cascade-xray, mode: '0750'}
-        - {path: '{{ site_root }}'}
-        - {path: /var/www/acme/.well-known/acme-challenge}
-        - {path: /etc/letsencrypt/renewal-hooks/deploy}
-    - name: Install pinned Xray binary and license
-      ansible.builtin.copy:
-        src: "{{ artifacts_dir }}/{{ ansible_facts.architecture }}/{{ item }}"
-        dest: "{{ xray_release }}/{{ item }}"
-        mode: "{{ '0755' if item == 'xray' else '0644' }}"
-      loop: [xray, LICENSE]
-    - name: Install shared pinned GeoIP data
-      ansible.builtin.copy:
-        src: "{{ artifacts_dir }}/geoip.dat"
-        dest: "{{ geoip_release }}/geoip.dat"
-        mode: '0644'
-    - name: Check GeoIP checksum on node
-      ansible.builtin.stat:
-        path: "{{ geoip_release }}/geoip.dat"
-        checksum_algorithm: sha256
-      register: geoip_stat
-    - name: Require expected GeoIP release
-      ansible.builtin.assert:
-        that: geoip_stat.stat.checksum == artifact_lock.geoip.sha256
-    - name: Deploy validated Xray configuration
-      ansible.builtin.copy:
-        dest: /etc/cascade-simple/xray.json
-        content: "{{ xray_config | to_nice_json }}\n"
-        owner: root
-        group: cascade-xray
-        mode: '0640'
-        validate: "/usr/bin/env XRAY_LOCATION_ASSET={{ geoip_release }} {{ xray_release }}/xray run -test -config %s"
-      no_log: true
-    - name: Install Xray systemd service
-      ansible.builtin.template:
-        src: ../templates/xray.service.j2
-        dest: /etc/systemd/system/cascade-simple-xray.service
-        mode: '0644'
-      register: xray_unit
-    - name: Enable Xray at boot
-      ansible.builtin.systemd_service:
-        name: cascade-simple-xray
-        daemon_reload: '{{ xray_unit.changed }}'
-        enabled: true
-    - name: Apply Xray with SSH reconnection
-      ansible.builtin.include_tasks: tasks/apply-service.yml
-      vars:
-        service_apply_name: cascade-simple-xray
-        service_apply_action: restart
-        service_apply_files:
-          - /etc/cascade-simple/xray.json
-          - /etc/systemd/system/cascade-simple-xray.service
-          - '{{ xray_release }}/xray'
-          - '{{ geoip_release }}/geoip.dat'
-    - name: Install this node's static site release
-      ansible.builtin.copy:
-        src: '{{ site_directory }}/'
-        dest: '{{ site_root }}/'
-        mode: '0644'
-        directory_mode: '0755'
-    - name: Check whether TLS certificate exists
-      ansible.builtin.stat:
-        path: "{{ cert_dir }}/fullchain.pem"
-      register: certificate
-    - name: Start HTTP for the first ACME challenge
-      when: not certificate.stat.exists
+    - name: Pause GeoIP updates while deploying
       block:
-        - name: Install HTTP-only nginx configuration
+        - ansible.builtin.include_tasks: tasks/geoip-pause.yml
+        - name: Validate supported host and topology
+          ansible.builtin.assert:
+            that:
+              - groups.ru | length == 1
+              - groups.eu | length == 1
+              - ansible_facts.distribution == 'Ubuntu'
+              - ansible_facts.distribution_version == '24.04'
+              - ansible_facts.architecture in artifact_lock.xray
+              - not cascade_lab or node_domain is match('^[a-z]+\.cascade\.test$')
+        - name: Install VPN packages
+          ansible.builtin.apt:
+            name: [nginx, certbot, ca-certificates, curl, openssl]
+            update_cache: true
+            cache_valid_time: 3600
+            lock_timeout: 180
+            policy_rc_d: 101
+          environment:
+            NEEDRESTART_MODE: l
+        - name: Create Xray service account
+          ansible.builtin.user:
+            name: cascade-xray
+            system: true
+            shell: /usr/sbin/nologin
+            create_home: false
+            home: /nonexistent
+        - name: Record release paths
+          ansible.builtin.set_fact:
+            xray_release: "/opt/cascade-simple/xray-{{ artifact_lock.xray_version }}"
+            geoip_release: "/opt/cascade-simple/geoip-{{ artifact_lock.geoip.sha256 }}"
+            cert_dir: "{{ '/etc/cascade-simple/tls' if cascade_lab else '/etc/letsencrypt/live/' + node_domain }}"
+        - name: Create service directories
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: directory
+            owner: root
+            group: "{{ item.group | default('root') }}"
+            mode: "{{ item.mode | default('0755') }}"
+          loop:
+            - {path: '{{ xray_release }}'}
+            - {path: '{{ geoip_release }}'}
+            - {path: /etc/cascade-simple, group: cascade-xray, mode: '0750'}
+            - {path: '{{ site_root }}'}
+            - {path: /var/www/acme/.well-known/acme-challenge}
+            - {path: /etc/letsencrypt/renewal-hooks/deploy}
+        - name: Install pinned Xray binary and license
+          ansible.builtin.copy:
+            src: "{{ artifacts_dir }}/{{ ansible_facts.architecture }}/{{ item }}"
+            dest: "{{ xray_release }}/{{ item }}"
+            mode: "{{ '0755' if item == 'xray' else '0644' }}"
+          loop: [xray, LICENSE]
+        - name: Install shared pinned GeoIP data
+          ansible.builtin.copy:
+            src: "{{ artifacts_dir }}/geoip.dat"
+            dest: "{{ geoip_release }}/geoip.dat"
+            mode: '0644'
+        - name: Check GeoIP checksum on node
+          ansible.builtin.stat:
+            path: "{{ geoip_release }}/geoip.dat"
+            checksum_algorithm: sha256
+          register: geoip_stat
+        - name: Require expected GeoIP release
+          ansible.builtin.assert:
+            that: geoip_stat.stat.checksum == artifact_lock.geoip.sha256
+        - name: Seed the automatically maintained database
+          ansible.builtin.include_tasks: tasks/geoip-seed.yml
+          vars:
+            geoip_seed: '/opt/cascade-simple/geoip-{{ artifact_lock.geoip.sha256 }}'
+        - name: Deploy validated Xray configuration
+          ansible.builtin.copy:
+            dest: /etc/cascade-simple/xray.json
+            content: "{{ xray_config | to_nice_json }}\n"
+            owner: root
+            group: cascade-xray
+            mode: '0640'
+            validate: "/usr/bin/env XRAY_LOCATION_ASSET={{ geoip_release }} {{ xray_release }}/xray run -test -config %s"
+          no_log: true
+        - name: Install Xray systemd service
+          ansible.builtin.template:
+            src: ../templates/xray.service.j2
+            dest: /etc/systemd/system/cascade-simple-xray.service
+            mode: '0644'
+          register: xray_unit
+        - name: Enable Xray at boot
+          ansible.builtin.systemd_service:
+            name: cascade-simple-xray
+            daemon_reload: '{{ xray_unit.changed }}'
+            enabled: true
+        - name: Apply Xray with SSH reconnection
+          ansible.builtin.include_tasks: tasks/apply-service.yml
+          vars:
+            service_apply_name: cascade-simple-xray
+            service_apply_action: restart
+            service_apply_files:
+              - /etc/cascade-simple/xray.json
+              - /etc/systemd/system/cascade-simple-xray.service
+              - '{{ xray_release }}/xray'
+              - '{{ geoip_release }}/geoip.dat'
+        - name: Install this node's static site release
+          ansible.builtin.copy:
+            src: '{{ site_directory }}/'
+            dest: '{{ site_root }}/'
+            mode: '0644'
+            directory_mode: '0755'
+        - name: Check whether TLS certificate exists
+          ansible.builtin.stat:
+            path: "{{ cert_dir }}/fullchain.pem"
+          register: certificate
+        - name: Start HTTP for the first ACME challenge
+          when: not certificate.stat.exists
+          block:
+            - name: Install HTTP-only nginx configuration
+              ansible.builtin.include_tasks: tasks/nginx.yml
+              vars:
+                tls_enabled: false
+            - name: Enable nginx for ACME
+              ansible.builtin.systemd_service:
+                name: nginx
+                enabled: true
+            - name: Apply HTTP nginx with SSH reconnection
+              ansible.builtin.include_tasks: tasks/apply-service.yml
+              vars:
+                service_apply_name: nginx
+                service_apply_action: reload-or-restart
+                service_apply_files: [/etc/nginx/conf.d/cascade-simple.conf]
+            - name: Obtain production certificate using webroot
+              ansible.builtin.command:
+                argv: [certbot, certonly, --webroot, --webroot-path, /var/www/acme, --non-interactive, --agree-tos, --email, '{{ acme_email }}', --domain, '{{ node_domain }}', --cert-name, '{{ node_domain }}', --keep-until-expiring]
+              when: not cascade_lab
+        - name: Prepare local CA certificates only for Lima
+          ansible.builtin.import_tasks: tasks/lab-tls.yml
+          when: cascade_lab
+        - name: Install complete validated nginx configuration
           ansible.builtin.include_tasks: tasks/nginx.yml
           vars:
-            tls_enabled: false
-        - name: Enable nginx for ACME
+            tls_enabled: true
+        - name: Install certificate renewal deploy hook
+          ansible.builtin.copy:
+            dest: /etc/letsencrypt/renewal-hooks/deploy/cascade-simple-nginx
+            mode: '0755'
+            content: |
+              #!/bin/sh
+              set -eu
+              /usr/sbin/nginx -t
+              /usr/bin/systemctl reload nginx
+        - name: Enable production renewal timer
+          ansible.builtin.systemd_service:
+            name: certbot.timer
+            state: "{{ 'stopped' if cascade_lab else 'started' }}"
+            enabled: "{{ not cascade_lab }}"
+        - name: Enable nginx
           ansible.builtin.systemd_service:
             name: nginx
             enabled: true
-        - name: Apply HTTP nginx with SSH reconnection
+        - name: Apply nginx with SSH reconnection
           ansible.builtin.include_tasks: tasks/apply-service.yml
           vars:
             service_apply_name: nginx
             service_apply_action: reload-or-restart
-            service_apply_files: [/etc/nginx/conf.d/cascade-simple.conf]
-        - name: Obtain production certificate using webroot
+            service_apply_files:
+              - /etc/nginx/conf.d/cascade-simple.conf
+              - '{{ cert_dir }}/fullchain.pem'
+              - '{{ cert_dir }}/privkey.pem'
+        - name: Check socket readiness
+          ansible.builtin.wait_for:
+            path: /run/cascade-simple/xhttp.sock
+            timeout: 20
+        - name: Verify HTTPS with normal certificate validation
           ansible.builtin.command:
-            argv: [certbot, certonly, --webroot, --webroot-path, /var/www/acme, --non-interactive, --agree-tos, --email, '{{ acme_email }}', --domain, '{{ node_domain }}', --cert-name, '{{ node_domain }}', --keep-until-expiring]
-          when: not cascade_lab
-    - name: Prepare local CA certificates only for Lima
-      ansible.builtin.import_tasks: tasks/lab-tls.yml
-      when: cascade_lab
-    - name: Install complete validated nginx configuration
-      ansible.builtin.include_tasks: tasks/nginx.yml
-      vars:
-        tls_enabled: true
-    - name: Install certificate renewal deploy hook
-      ansible.builtin.copy:
-        dest: /etc/letsencrypt/renewal-hooks/deploy/cascade-simple-nginx
-        mode: '0755'
-        content: |
-          #!/bin/sh
-          set -eu
-          /usr/sbin/nginx -t
-          /usr/bin/systemctl reload nginx
-    - name: Enable production renewal timer
-      ansible.builtin.systemd_service:
-        name: certbot.timer
-        state: "{{ 'stopped' if cascade_lab else 'started' }}"
-        enabled: "{{ not cascade_lab }}"
-    - name: Enable nginx
-      ansible.builtin.systemd_service:
-        name: nginx
-        enabled: true
-    - name: Apply nginx with SSH reconnection
-      ansible.builtin.include_tasks: tasks/apply-service.yml
-      vars:
-        service_apply_name: nginx
-        service_apply_action: reload-or-restart
-        service_apply_files:
-          - /etc/nginx/conf.d/cascade-simple.conf
-          - '{{ cert_dir }}/fullchain.pem'
-          - '{{ cert_dir }}/privkey.pem'
-    - name: Check socket readiness
-      ansible.builtin.wait_for:
-        path: /run/cascade-simple/xhttp.sock
-        timeout: 20
-    - name: Verify HTTPS with normal certificate validation
-      ansible.builtin.command:
-        argv: [curl, --fail, --silent, --show-error, --max-time, '15', --resolve, '{{ node_domain }}:443:127.0.0.1', 'https://{{ node_domain }}/']
-      changed_when: false
+            argv: [curl, --fail, --silent, --show-error, --max-time, '15', --resolve, '{{ node_domain }}:443:127.0.0.1', 'https://{{ node_domain }}/']
+          changed_when: false
+        - name: Install nightly GeoIP updates
+          ansible.builtin.include_tasks: tasks/geoip-install.yml
+      always:
+        - ansible.builtin.include_tasks: tasks/geoip-resume.yml

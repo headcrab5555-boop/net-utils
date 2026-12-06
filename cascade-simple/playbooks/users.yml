@@ -4,72 +4,77 @@
   gather_facts: false
   any_errors_fatal: true
   tasks:
-    - name: Require a single RU node
-      ansible.builtin.assert:
-        that: groups.ru | length == 1
-    - name: Check that the VPN is already running
-      ansible.builtin.command: systemctl is-active cascade-simple-xray
-      changed_when: false
-    - name: Read current server configuration
-      ansible.builtin.slurp:
-        src: /etc/cascade-simple/xray.json
-      register: current_config
-      no_log: true
-    - name: Update only the client list, preserving deployed transport and routing
-      ansible.builtin.set_fact:
-        users_config: "{{ current_config.content | b64decode | from_json }}"
-        desired_clients: "{{ xray_config.inbounds[0].settings.clients }}"
-      no_log: true
-    - name: Require the known single entry inbound
-      ansible.builtin.assert:
-        that:
-          - users_config.inbounds | length == 1
-          - users_config.inbounds[0].tag == 'entry'
-          - users_config.inbounds[0].protocol == 'vless'
-    - name: Build updated inbound
-      ansible.builtin.set_fact:
-        users_inbound: "{{ users_config.inbounds[0] | combine({'settings': {'clients': desired_clients}}, recursive=true) }}"
-      no_log: true
-    - name: Find the running binary
-      ansible.builtin.command: systemctl show --property=MainPID --value cascade-simple-xray
-      register: current_pid
-      changed_when: false
-    - name: Resolve installed binary
-      ansible.builtin.command: "readlink -f /proc/{{ current_pid.stdout }}/exe"
-      register: current_binary
-      changed_when: false
-    - name: Read the active GeoIP location
-      ansible.builtin.command: systemctl show --property=Environment --value cascade-simple-xray
-      register: service_environment
-      changed_when: false
-    - name: Require managed binary and asset paths
-      ansible.builtin.assert:
-        that:
-          - current_binary.stdout is match('^/opt/cascade-simple/xray-[0-9.]+/xray$')
-          - service_environment.stdout is match('^XRAY_LOCATION_ASSET=/opt/cascade-simple/geoip-[a-f0-9]{64}$')
-    - name: Validate and apply the new user list
-      ansible.builtin.copy:
-        dest: /etc/cascade-simple/xray.json
-        content: "{{ users_config | combine({'inbounds': [users_inbound]}) | to_nice_json }}\n"
-        owner: root
-        group: cascade-xray
-        mode: '0640'
-        validate: '/usr/bin/env {{ service_environment.stdout }} {{ current_binary.stdout }} run -test -config %s'
-      no_log: true
-    - name: Apply Xray changes with SSH reconnection
-      ansible.builtin.include_tasks: tasks/apply-service.yml
-      vars:
-        service_apply_name: cascade-simple-xray
-        service_apply_action: restart
-        service_apply_files:
-          - /etc/cascade-simple/xray.json
-          - /etc/systemd/system/cascade-simple-xray.service
-          - '{{ current_binary.stdout }}'
-          - '{{ service_environment.stdout | regex_replace("^XRAY_LOCATION_ASSET=", "") }}/geoip.dat'
-    - name: Wait for the Unix socket
-      ansible.builtin.wait_for:
-        path: /run/cascade-simple/xhttp.sock
-        timeout: 20
-    - name: Check RU service
-      ansible.builtin.command: systemctl is-active cascade-simple-xray
-      changed_when: false
+    - name: Pause GeoIP updates while changing users
+      block:
+        - ansible.builtin.include_tasks: tasks/geoip-pause.yml
+        - name: Require a single RU node
+          ansible.builtin.assert:
+            that: groups.ru | length == 1
+        - name: Check that the VPN is already running
+          ansible.builtin.command: systemctl is-active cascade-simple-xray
+          changed_when: false
+        - name: Read current server configuration
+          ansible.builtin.slurp:
+            src: /etc/cascade-simple/xray.json
+          register: current_config
+          no_log: true
+        - name: Update only the client list, preserving deployed transport and routing
+          ansible.builtin.set_fact:
+            users_config: "{{ current_config.content | b64decode | from_json }}"
+            desired_clients: "{{ xray_config.inbounds[0].settings.clients }}"
+          no_log: true
+        - name: Require the known single entry inbound
+          ansible.builtin.assert:
+            that:
+              - users_config.inbounds | length == 1
+              - users_config.inbounds[0].tag == 'entry'
+              - users_config.inbounds[0].protocol == 'vless'
+        - name: Build updated inbound
+          ansible.builtin.set_fact:
+            users_inbound: "{{ users_config.inbounds[0] | combine({'settings': {'clients': desired_clients}}, recursive=true) }}"
+          no_log: true
+        - name: Find the running binary
+          ansible.builtin.command: systemctl show --property=MainPID --value cascade-simple-xray
+          register: current_pid
+          changed_when: false
+        - name: Resolve installed binary
+          ansible.builtin.command: "readlink -f /proc/{{ current_pid.stdout }}/exe"
+          register: current_binary
+          changed_when: false
+        - name: Read the active GeoIP location
+          ansible.builtin.command: systemctl show --property=Environment --value cascade-simple-xray
+          register: service_environment
+          changed_when: false
+        - name: Require managed binary and asset paths
+          ansible.builtin.assert:
+            that:
+              - current_binary.stdout is match('^/opt/cascade-simple/xray-[0-9.]+/xray$')
+              - service_environment.stdout is match('^XRAY_LOCATION_ASSET=/opt/cascade-simple/geoip-([a-f0-9]{64}|auto)$')
+        - name: Validate and apply the new user list
+          ansible.builtin.copy:
+            dest: /etc/cascade-simple/xray.json
+            content: "{{ users_config | combine({'inbounds': [users_inbound]}) | to_nice_json }}\n"
+            owner: root
+            group: cascade-xray
+            mode: '0640'
+            validate: '/usr/bin/env {{ service_environment.stdout }} {{ current_binary.stdout }} run -test -config %s'
+          no_log: true
+        - name: Apply Xray changes with SSH reconnection
+          ansible.builtin.include_tasks: tasks/apply-service.yml
+          vars:
+            service_apply_name: cascade-simple-xray
+            service_apply_action: restart
+            service_apply_files:
+              - /etc/cascade-simple/xray.json
+              - /etc/systemd/system/cascade-simple-xray.service
+              - '{{ current_binary.stdout }}'
+              - '{{ service_environment.stdout | regex_replace("^XRAY_LOCATION_ASSET=", "") }}/geoip.dat'
+        - name: Wait for the Unix socket
+          ansible.builtin.wait_for:
+            path: /run/cascade-simple/xhttp.sock
+            timeout: 20
+        - name: Check RU service
+          ansible.builtin.command: systemctl is-active cascade-simple-xray
+          changed_when: false
+      always:
+        - ansible.builtin.include_tasks: tasks/geoip-resume.yml

@@ -1,0 +1,15 @@
+- name: Create the independently updated GeoIP directory
+  ansible.builtin.file:
+    path: /opt/cascade-simple/geoip-auto
+    state: directory
+    mode: '0755'
+- name: Seed GeoIP once without downgrading an automatically updated database
+  ansible.builtin.copy:
+    src: '{{ geoip_seed }}/geoip.dat'
+    dest: /opt/cascade-simple/geoip-auto/geoip.dat
+    remote_src: true
+    force: false
+    mode: '0644'
+- name: Select the automatic GeoIP location
+  ansible.builtin.set_fact:
+    geoip_release: /opt/cascade-simple/geoip-auto

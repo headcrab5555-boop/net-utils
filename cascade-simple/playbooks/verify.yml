@@ -4,7 +4,7 @@
   tasks:
     - name: Verify required services
       ansible.builtin.command: "systemctl is-active {{ item }}"
-      loop: [cascade-simple-xray, nginx, ssh]
+      loop: [cascade-simple-xray, nginx, ssh, cascade-simple-geoip.timer]
       changed_when: false
     - name: Validate nginx
       ansible.builtin.command: nginx -t

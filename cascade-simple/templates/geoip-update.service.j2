@@ -1,0 +1,17 @@
+[Unit]
+Description=Validate and update Cascade Simple GeoIP
+Wants=network-online.target
+After=network-online.target cascade-simple-xray.service
+
+[Service]
+Type=oneshot
+# Disposable Lima tests explicitly exercise the updater during the day.
+ExecStart=/usr/bin/python3 /usr/local/lib/cascade-simple/geoip-update.py{{ ' --allow-daytime' if cascade_lab else '' }}
+TimeoutStartSec=10min
+TimeoutStopSec=90s
+UMask=0022
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/cascade-simple/geoip-auto /var/lib/cascade-simple/service-state

@@ -1,0 +1,6 @@
+- name: Resume previously installed nightly GeoIP schedule
+  ansible.builtin.systemd_service:
+    name: cascade-simple-geoip.timer
+    state: started
+  when: geoip_timer.stat.exists | default(false)
+  changed_when: false

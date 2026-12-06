@@ -1,0 +1,56 @@
+- name: Enable nightly GeoIP updates on an existing installation
+  hosts: eu:ru
+  order: sorted
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Pause GeoIP updates while configuring the updater
+      block:
+        - ansible.builtin.include_tasks: tasks/geoip-pause.yml
+        - name: Read active asset directory
+          ansible.builtin.command: systemctl show --property=Environment --value cascade-simple-xray
+          register: geoip_environment
+          changed_when: false
+        - name: Find the running Xray process
+          ansible.builtin.command: systemctl show --property=MainPID --value cascade-simple-xray
+          register: geoip_pid
+          changed_when: false
+        - name: Find the running Xray binary
+          ansible.builtin.command: 'readlink -f /proc/{{ geoip_pid.stdout }}/exe'
+          register: geoip_binary
+          changed_when: false
+        - name: Require managed paths
+          ansible.builtin.assert:
+            that:
+              - geoip_binary.stdout is match('^/opt/cascade-simple/xray-[0-9.]+/xray$')
+              - geoip_environment.stdout is match('^XRAY_LOCATION_ASSET=/opt/cascade-simple/geoip-([a-f0-9]{64}|auto)$')
+        - name: Retain the running binary and seed the existing database
+          ansible.builtin.set_fact:
+            xray_release: '{{ geoip_binary.stdout | dirname }}'
+            geoip_seed: '{{ geoip_environment.stdout | regex_replace("^XRAY_LOCATION_ASSET=", "") }}'
+        - ansible.builtin.include_tasks: tasks/geoip-seed.yml
+        - name: Validate current configuration with the automatic database
+          ansible.builtin.command:
+            argv: [/usr/bin/env, 'XRAY_LOCATION_ASSET={{ geoip_release }}', '{{ xray_release }}/xray', run, -test, -config, /etc/cascade-simple/xray.json]
+          changed_when: false
+          no_log: true
+        - name: Configure Xray to use automatically updated assets
+          ansible.builtin.template:
+            src: ../templates/xray.service.j2
+            dest: /etc/systemd/system/cascade-simple-xray.service
+            mode: '0644'
+        - name: Apply the new asset path with SSH reconnection
+          ansible.builtin.include_tasks: tasks/apply-service.yml
+          vars:
+            service_apply_name: cascade-simple-xray
+            service_apply_action: restart
+            service_apply_force: "{{ geoip_environment.stdout != 'XRAY_LOCATION_ASSET=' + geoip_release }}"
+            service_apply_files:
+              - /etc/cascade-simple/xray.json
+              - /etc/systemd/system/cascade-simple-xray.service
+              - '{{ xray_release }}/xray'
+              - '{{ geoip_release }}/geoip.dat'
+        - ansible.builtin.include_tasks: tasks/geoip-install.yml
+      always:
+        - ansible.builtin.include_tasks: tasks/geoip-resume.yml

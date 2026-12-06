@@ -1,0 +1,24 @@
+- name: Create GeoIP updater directory
+  ansible.builtin.file:
+    path: /usr/local/lib/cascade-simple
+    state: directory
+    mode: '0755'
+- name: Install GeoIP updater
+  ansible.builtin.copy:
+    src: '{{ playbook_dir }}/../files/geoip-update.py'
+    dest: /usr/local/lib/cascade-simple/geoip-update.py
+    mode: '0755'
+- name: Install nightly GeoIP service and timer
+  ansible.builtin.template:
+    src: '{{ playbook_dir }}/../templates/geoip-update.{{ item }}.j2'
+    dest: '/etc/systemd/system/cascade-simple-geoip.{{ item }}'
+    mode: '0644'
+  loop: [service, timer]
+  register: geoip_units
+- name: Enable nightly GeoIP checks without running an update now
+  ansible.builtin.systemd_service:
+    name: cascade-simple-geoip.timer
+    daemon_reload: '{{ geoip_units.changed }}'
+    enabled: true
+    state: started
+  changed_when: geoip_units.changed or not geoip_timer.stat.exists
